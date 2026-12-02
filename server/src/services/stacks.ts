@@ -194,16 +194,33 @@ export function runCompose(ctx: Ctx, name: string, args: string[], log: JobLogge
   });
 }
 
-/** Queues a compose action. rollback re-applies an earlier revision (as a new revision) and runs up. */
+/** Service names defined in a stack's current compose file. */
+function composeServices(ctx: Ctx, name: string): string[] {
+  const doc = parseYaml(getRev(ctx, name).compose) as { services: Record<string, unknown> };
+  return Object.keys(doc.services);
+}
+
+/**
+ * Queues a compose action. rollback re-applies an earlier revision (as a new revision) and runs up.
+ * With `services`, up/pull/restart touch only those services: up pulls their images and recreates
+ * just their containers (--no-deps, so services they depend on are left alone).
+ */
 export function stackAction(
   ctx: Ctx,
   name: string,
   action: StackAction,
-  opts: { revision?: number },
+  opts: { revision?: number; services?: string[] },
   by: Principal,
 ): { id: number; done: Promise<void> } {
   const byLabel = principalLabel(by);
   getRow(ctx, name);
+  const services = opts.services ?? [];
+  if (services.length) {
+    if (action === 'down' || action === 'rollback') throw badRequest(`"service" is not supported for ${action}; it always applies to the whole stack`);
+    const known = composeServices(ctx, name);
+    const unknown = services.filter((s) => !known.includes(s));
+    if (unknown.length) throw badRequest(`Stack "${name}" has no service ${unknown.map((s) => `"${s}"`).join(', ')} (services: ${known.join(', ')})`);
+  }
   if (action === 'rollback') {
     let target = opts.revision;
     if (target === undefined) {
@@ -225,25 +242,31 @@ export function stackAction(
   }
   const revision = getRow(ctx, name).current_revision;
   const deploys = action === 'up' || action === 'rollback';
+  // Updating some services doesn't deploy the whole revision, so the stack's deployed revision stays.
+  const deploysWholeStack = deploys && services.length === 0;
 
   return enqueueDeployment(
     ctx,
     { targetType: 'stack', targetName: name, action, revision, triggeredBy: byLabel },
     async (log) => {
       writeFiles(ctx, name);
+      if (services.length) log(`Only service${services.length > 1 ? 's' : ''}: ${services.join(', ')}`);
       if (action === 'down') {
         await runCompose(ctx, name, ['down', '--remove-orphans'], log);
       } else if (action === 'restart') {
-        await runCompose(ctx, name, ['restart'], log);
+        await runCompose(ctx, name, ['restart', ...services], log);
       } else {
         await runCompose(ctx, name, ['config', '--quiet'], log);
-        await runCompose(ctx, name, ['pull', '--ignore-buildable'], log);
-        if (deploys) await runCompose(ctx, name, ['up', '-d', '--remove-orphans', '--build'], log);
+        await runCompose(ctx, name, ['pull', '--ignore-buildable', ...services], log);
+        if (deploys) {
+          const up = services.length ? ['up', '-d', '--no-deps', '--build', ...services] : ['up', '-d', '--remove-orphans', '--build'];
+          await runCompose(ctx, name, up, log);
+        }
       }
       return {};
     },
     () => {
-      if (deploys) ctx.db.prepare('UPDATE stacks SET deployed_revision = ?, updated_at = ? WHERE name = ?').run(revision, now(), name);
+      if (deploysWholeStack) ctx.db.prepare('UPDATE stacks SET deployed_revision = ?, updated_at = ? WHERE name = ?').run(revision, now(), name);
     },
   );
 }

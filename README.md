@@ -214,7 +214,7 @@ Authenticate with `X-API-Key: dfk_…` (or `Authorization: Bearer dfk_…`). **R
 | `POST /api/apps/{name}/start\|stop\|restart` · `POST /api/apps/adopt/{container}` | |
 | `GET /api/apps/{name}/revisions` | |
 | `GET\|POST /api/stacks` · `GET\|PUT\|DELETE /api/stacks/{name}` · `GET /api/stacks/{name}/env` | stacks |
-| `POST /api/stacks/{name}/up\|down\|pull\|restart\|rollback?wait=` | |
+| `POST /api/stacks/{name}/up\|down\|pull\|restart\|rollback?wait=` | Add `&service=<name>` (repeatable) to `up`, `pull` or `restart` to act on just those services: `up` pulls their images and recreates only their containers, leaving the rest of the stack running |
 | `GET /api/deployments` · `GET /api/deployments/{id}` · `GET /api/deployments/{id}/logs?follow=` | history |
 | `GET /api/discovery` · `GET /api/discovery/projects/{name}` · `POST /api/discovery/import` | find and import unmanaged compose projects and containers (`{"projects": [...], "containers": [...]}`) |
 | `GET /api/images` · `POST /api/images/pull` · `POST /api/images/prune` · `DELETE /api/images/{id}` | |

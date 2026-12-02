@@ -45,11 +45,28 @@ export function stackRoutes(app: ZApp, ctx: Ctx) {
     revisions: listStackRevisions(ctx, req.params.name),
   }));
 
-  for (const action of ['up', 'down', 'pull', 'restart'] as const) {
+  app.post(
+    '/api/stacks/:name/down',
+    { schema: { tags: ['stacks'], params: NameParam, querystring: WaitQuery } },
+    async (req, reply) => respondJob(ctx, reply, stackAction(ctx, req.params.name, 'down', {}, req.principal), req.query.wait),
+  );
+
+  // ?service=a (repeatable) limits the action to those services; up then pulls and recreates only them.
+  const ServiceQuery = WaitQuery.extend({
+    service: z
+      .union([z.string().min(1), z.array(z.string().min(1))])
+      .optional()
+      .describe('Only these services (repeat for several)'),
+  });
+  for (const action of ['up', 'pull', 'restart'] as const) {
     app.post(
       `/api/stacks/:name/${action}`,
-      { schema: { tags: ['stacks'], params: NameParam, querystring: WaitQuery } },
-      async (req, reply) => respondJob(ctx, reply, stackAction(ctx, req.params.name, action, {}, req.principal), req.query.wait),
+      { schema: { tags: ['stacks'], params: NameParam, querystring: ServiceQuery } },
+      async (req, reply) => {
+        const s = req.query.service;
+        const services = s === undefined ? [] : Array.isArray(s) ? s : [s];
+        return respondJob(ctx, reply, stackAction(ctx, req.params.name, action, { services }, req.principal), req.query.wait);
+      },
     );
   }
 

@@ -12,6 +12,7 @@ import { adminRoutes } from './api/routes/admin.js';
 import { appRoutes } from './api/routes/apps.js';
 import { backupRoutes } from './api/routes/backups.js';
 import { deploymentRoutes } from './api/routes/deployments.js';
+import { discoveryRoutes } from './api/routes/discovery.js';
 import { dockerRoutes } from './api/routes/docker.js';
 import { stackRoutes } from './api/routes/stacks.js';
 import { systemRoutes } from './api/routes/system.js';
@@ -45,6 +46,7 @@ export async function buildApp(ctx: Ctx, opts: { version: string; serveWeb: bool
   appRoutes(z, ctx);
   stackRoutes(z, ctx);
   deploymentRoutes(z, ctx);
+  discoveryRoutes(z, ctx);
   backupRoutes(z, ctx);
   adminRoutes(z, ctx);
   mcpRoutes(z, ctx, opts.version);

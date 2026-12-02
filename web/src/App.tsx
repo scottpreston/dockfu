@@ -8,6 +8,7 @@ import { BackupsPage } from './pages/Backups';
 import { ContainerDetailPage, ContainersPage } from './pages/Containers';
 import { DashboardPage } from './pages/Dashboard';
 import { DeploymentDetailPage, DeploymentsPage } from './pages/Deployments';
+import { ImportPage } from './pages/Import';
 import { ImagesPage, NetworksPage, VolumesPage } from './pages/Resources';
 import { LoginPage } from './pages/Login';
 import { RegistriesPage } from './pages/Registries';
@@ -19,6 +20,7 @@ const NAV: [string, string][] = [
   ['/containers', 'Containers'],
   ['/apps', 'Apps'],
   ['/stacks', 'Stacks'],
+  ['/import', 'Import'],
   ['/deployments', 'Deployments'],
   ['/images', 'Images'],
   ['/volumes', 'Volumes'],
@@ -75,6 +77,7 @@ export function App() {
           <Route path="/stacks" element={<StacksPage />} />
           <Route path="/stacks/new" element={<NewStackPage />} />
           <Route path="/stacks/:name" element={<StackDetailPage />} />
+          <Route path="/import" element={<ImportPage />} />
           <Route path="/deployments" element={<DeploymentsPage />} />
           <Route path="/deployments/:id" element={<DeploymentDetailPage />} />
           <Route path="/images" element={<ImagesPage />} />

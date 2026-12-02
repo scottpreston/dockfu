@@ -21,7 +21,7 @@ One container. One API call to redeploy. Your LLM can drive it too.
 ![MCP](https://img.shields.io/badge/MCP-ready-8A2BE2)
 ![Self-hosted](https://img.shields.io/badge/self--hosted-home%20lab-orange)
 
-[Install](#install) · [Jenkins / CI](#jenkins--ci) · [REST API](#rest-api) · [MCP](#mcp-server) · [Backups](#backups)
+[Install](#install) · [Import from Portainer](#importing-existing-containers-and-leaving-portainer) · [Jenkins / CI](#jenkins--ci) · [REST API](#rest-api) · [MCP](#mcp-server) · [Backups](#backups)
 
 </div>
 
@@ -152,6 +152,34 @@ Database migrations are applied automatically when the DockFu container starts.
 - **Stack** — a Compose project (`docker compose -p <name>`), with revisions and rollback.
 - **Deployment** — every deploy/redeploy/rebuild/rollback/stack action, with status, who triggered it, and its log.
 
+## Importing existing containers (and leaving Portainer)
+
+**Import** in the sidebar lists everything running on the host that DockFu doesn't manage yet:
+
+- **Compose projects**, including Portainer stacks. DockFu reads each project's compose file and `.env` through Docker: from Portainer's data volume for Portainer stacks, or from the project folder on the host. If the files are gone, it generates a compose file from the running containers and marks it for review.
+- **Standalone containers** (started with `docker run`), which are imported as apps, the same as *Adopt as app*.
+
+Select what you want and click **Import selected**. Importing only saves stacks and apps; it never starts, stops or recreates a container. Each imported stack keeps the original project name, so clicking **Up** later updates the existing containers in place rather than starting duplicates.
+
+On import DockFu rewrites relative bind mounts (`./data`) to the absolute host path they pointed to, so data stays where it is. It warns about anything it can't carry over, such as `env_file`, local build folders, or `${VARIABLES}` that aren't defined in the imported `.env` (for example Portainer stack variables that weren't saved to a file). Fix those in the stack editor before clicking Up.
+
+### Moving off Portainer
+
+1. In DockFu, open **Import**, preview each Portainer stack, then import the stacks and standalone containers you want.
+2. Open each imported stack, fix any warnings, and click **Up**. Check that its containers are healthy.
+3. Stop Portainer, but don't delete it yet. While its container and volume exist, you can still import from it:
+   ```bash
+   docker stop portainer
+   ```
+4. When everything has been running well under DockFu for a while, remove Portainer and its data:
+   ```bash
+   docker rm portainer
+   docker volume rm portainer_data
+   ```
+   If you ran the Portainer agent, also run `docker rm -f portainer_agent`. Check the actual names with `docker ps -a` and `docker volume ls`.
+
+Portainer's users, registries and settings are not imported. Add registries again under **Registries**.
+
 ## Jenkins / CI
 
 Create a **write** API key under *API Keys*, store it in Jenkins as a secret, and call:
@@ -183,6 +211,7 @@ Authenticate with `X-API-Key: dfk_…` (or `Authorization: Bearer dfk_…`). **R
 | `GET\|POST /api/stacks` · `GET\|PUT\|DELETE /api/stacks/{name}` · `GET /api/stacks/{name}/env` | stacks |
 | `POST /api/stacks/{name}/up\|down\|pull\|restart\|rollback?wait=` | |
 | `GET /api/deployments` · `GET /api/deployments/{id}` · `GET /api/deployments/{id}/logs?follow=` | history |
+| `GET /api/discovery` · `GET /api/discovery/projects/{name}` · `POST /api/discovery/import` | find and import unmanaged compose projects and containers (`{"projects": [...], "containers": [...]}`) |
 | `GET /api/images` · `POST /api/images/pull` · `POST /api/images/prune` · `DELETE /api/images/{id}` | |
 | `GET\|POST /api/volumes` · `DELETE /api/volumes/{name}` · `GET\|POST /api/networks` · `DELETE /api/networks/{id}` | |
 | `GET\|POST /api/registries` · `DELETE /api/registries/{id}` | private registry credentials |

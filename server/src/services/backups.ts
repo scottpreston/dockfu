@@ -110,7 +110,7 @@ export function downloadBackup(ctx: Ctx, id: string): NodeJS.ReadableStream {
 
 // --- helper containers for volume data -------------------------------------------
 
-async function ensureHelperImage(ctx: Ctx) {
+export async function ensureHelperImage(ctx: Ctx) {
   if (!(await imageExists(ctx, ctx.config.helperImage))) await pullImage(ctx, ctx.config.helperImage);
 }
 

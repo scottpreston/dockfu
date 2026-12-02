@@ -23,6 +23,10 @@ One container. One API call to redeploy. Your LLM can drive it too.
 
 [Install](#install) · [Import from Portainer](#importing-existing-containers-and-leaving-portainer) · [Jenkins / CI](#jenkins--ci) · [REST API](#rest-api) · [MCP](#mcp-server) · [Backups](#backups)
 
+<br>
+
+<img src="docs/screenshot.jpg" alt="DockFu containers view: running containers with health, ports and the stack that manages each" width="900">
+
 </div>
 
 ---

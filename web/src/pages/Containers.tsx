@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router';
 import { del, formatBytes, get, post, type App, type ContainerStats, type ContainerSummary } from '../api';
+import { ContainerSettingsPanel } from '../components/ContainerSettings';
 import { ActionButton, Badge, ErrorBox, Loading, LogStream, Page } from '../components/ui';
 
 function ports(c: ContainerSummary) {
@@ -124,7 +125,7 @@ function StatsPanel({ id }: { id: string }) {
 export function ContainerDetailPage() {
   const { id } = useParams() as { id: string };
   const navigate = useNavigate();
-  const [tab, setTab] = useState<'logs' | 'stats' | 'env' | 'inspect'>('logs');
+  const [tab, setTab] = useState<'logs' | 'stats' | 'env' | 'settings' | 'inspect'>('logs');
   const q = useQuery({ queryKey: ['container', id], queryFn: () => get<Inspect>(`/api/containers/${id}`), refetchInterval: 5000 });
   const apps = useQuery({ queryKey: ['apps'], queryFn: () => get<{ apps: App[] }>('/api/apps') });
 
@@ -188,7 +189,7 @@ export function ContainerDetailPage() {
         )}
       </p>
       <div className="tabs">
-        {(['logs', 'stats', 'env', 'inspect'] as const).map((t) => (
+        {(['logs', 'stats', 'env', 'settings', 'inspect'] as const).map((t) => (
           <button key={t} className={tab === t ? 'active' : ''} onClick={() => setTab(t)}>
             {t}
           </button>
@@ -211,6 +212,7 @@ export function ContainerDetailPage() {
           </tbody>
         </table>
       )}
+      {tab === 'settings' && <ContainerSettingsPanel id={id} />}
       {tab === 'inspect' && <pre className="code">{JSON.stringify(c, null, 2)}</pre>}
     </Page>
   );

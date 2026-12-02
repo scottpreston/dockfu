@@ -43,6 +43,7 @@ const specShape = {
   mounts: z.array(Mount).default([]),
   networks: z.array(z.string().min(1)).default([]),
   restartPolicy: z.enum(['no', 'always', 'unless-stopped', 'on-failure']).default('unless-stopped'),
+  restartMaxRetries: z.number().int().positive().optional().describe('on-failure only: stop retrying after this many restarts'),
   labels: z.record(z.string(), z.string()).default({}),
   hostname: z.string().min(1).optional(),
   user: z.string().min(1).optional(),
@@ -52,7 +53,9 @@ const specShape = {
   devices: z.array(z.string()).default([]).describe('host[:container[:perms]]'),
   extraHosts: z.array(z.string()).default([]).describe('host:ip'),
   memoryMb: z.number().int().min(4).optional(),
+  memorySwapMb: z.number().int().min(-1).optional().describe('Memory + swap in MB; -1 = unlimited swap. Default: twice memoryMb'),
   cpus: z.number().positive().optional(),
+  cpuShares: z.number().int().positive().optional().describe('Relative CPU weight (Docker default 1024)'),
   healthcheck: Healthcheck.optional(),
 };
 

@@ -4,6 +4,7 @@ import { principalLabel } from '../context.js';
 import { now } from '../db/index.js';
 import { badRequest, conflict, notFound } from '../errors.js';
 import { AppSpec, type AppSpecInput, type AppSpecPublic } from './appSpec.js';
+import type { ContainerSettings } from './containerSettings.js';
 import { REDACTED, assertNotSelf, findContainer, inspectContainer } from './containers.js';
 
 type AppRow = { id: number; name: string; current_revision: number; deployed_revision: number | null; created_at: string; updated_at: string };
@@ -161,6 +162,26 @@ export async function updateApp(ctx: Ctx, name: string, input: AppSpecInput, by:
   return getApp(ctx, name);
 }
 
+/**
+ * Saves live-changeable container settings (restart policy, memory, CPU) to an app as a new
+ * revision, so the next deploy keeps them. Returns the app's current revision afterwards.
+ */
+export function saveAppSettings(ctx: Ctx, name: string, s: ContainerSettings, by: Principal): number {
+  const spec = getDeploySpec(ctx, name).spec;
+  // 0 means "no limit / Docker default", which the spec expresses by leaving the field out.
+  const next = AppSpec.parse({
+    ...spec,
+    restartPolicy: s.restartPolicy,
+    restartMaxRetries: s.restartPolicy === 'on-failure' && s.maxRetries > 0 ? s.maxRetries : undefined,
+    memoryMb: s.memoryMb > 0 ? s.memoryMb : undefined,
+    memorySwapMb: s.memoryMb > 0 && s.memorySwapMb !== 0 ? s.memorySwapMb : undefined,
+    cpus: s.cpus > 0 ? s.cpus : undefined,
+    cpuShares: s.cpuShares > 0 ? s.cpuShares : undefined,
+  });
+  saveRevision(ctx, name, next, principalLabel(by));
+  return getRow(ctx, name).current_revision;
+}
+
 /** Sets/unsets individual env vars, creating a new revision. Secret flag of existing vars is kept unless given. */
 export async function updateAppEnv(
   ctx: Ctx,
@@ -286,6 +307,9 @@ export function specFromContainer(info: Docker.ContainerInspectInfo, image: Dock
     mounts,
     networks,
     restartPolicy: restart === 'always' || restart === 'unless-stopped' || restart === 'on-failure' ? restart : 'no',
+    ...(restart === 'on-failure' && info.HostConfig.RestartPolicy?.MaximumRetryCount
+      ? { restartMaxRetries: info.HostConfig.RestartPolicy.MaximumRetryCount }
+      : {}),
     labels,
     ...(info.Config.User ? { user: info.Config.User } : {}),
     ...(info.Config.WorkingDir && info.Config.WorkingDir !== image.Config.WorkingDir ? { workingDir: info.Config.WorkingDir } : {}),
@@ -294,7 +318,12 @@ export function specFromContainer(info: Docker.ContainerInspectInfo, image: Dock
     devices: ((info.HostConfig.Devices ?? []) as { PathOnHost: string; PathInContainer: string; CgroupPermissions: string }[]).map((d) => `${d.PathOnHost}:${d.PathInContainer}:${d.CgroupPermissions}`),
     extraHosts: info.HostConfig.ExtraHosts ?? [],
     ...(info.HostConfig.Memory ? { memoryMb: Math.round(info.HostConfig.Memory / 1048576) } : {}),
+    // Docker's default swap is twice the memory limit; only a different value is worth keeping.
+    ...(info.HostConfig.Memory && info.HostConfig.MemorySwap && info.HostConfig.MemorySwap !== info.HostConfig.Memory * 2
+      ? { memorySwapMb: info.HostConfig.MemorySwap === -1 ? -1 : Math.round(info.HostConfig.MemorySwap / 1048576) }
+      : {}),
     ...(info.HostConfig.NanoCpus ? { cpus: info.HostConfig.NanoCpus / 1e9 } : {}),
+    ...(info.HostConfig.CpuShares && info.HostConfig.CpuShares !== 1024 ? { cpuShares: info.HostConfig.CpuShares } : {}),
     ...(hc?.Test && hc.Test[0] !== 'NONE' && JSON.stringify(hc) !== JSON.stringify(imageHc)
       ? {
           healthcheck: {

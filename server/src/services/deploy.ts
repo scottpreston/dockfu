@@ -65,7 +65,10 @@ export function buildCreateOptions(
     HostConfig: {
       PortBindings: bindings,
       Mounts: spec.mounts.map((m) => ({ Type: m.type, Source: m.source, Target: m.target, ReadOnly: m.readOnly })),
-      RestartPolicy: { Name: spec.restartPolicy === 'no' ? '' : spec.restartPolicy },
+      RestartPolicy: {
+        Name: spec.restartPolicy === 'no' ? '' : spec.restartPolicy,
+        ...(spec.restartPolicy === 'on-failure' && spec.restartMaxRetries ? { MaximumRetryCount: spec.restartMaxRetries } : {}),
+      },
       NetworkMode: networkMode,
       Privileged: spec.privileged,
       CapAdd: spec.capAdd,
@@ -76,7 +79,9 @@ export function buildCreateOptions(
         return { PathOnHost: host, PathInContainer: container ?? host, CgroupPermissions: perms ?? 'rwm' };
       }),
       ...(spec.memoryMb ? { Memory: spec.memoryMb * 1048576 } : {}),
+      ...(spec.memoryMb && spec.memorySwapMb ? { MemorySwap: spec.memorySwapMb === -1 ? -1 : spec.memorySwapMb * 1048576 } : {}),
       ...(spec.cpus ? { NanoCpus: Math.round(spec.cpus * 1e9) } : {}),
+      ...(spec.cpuShares ? { CpuShares: spec.cpuShares } : {}),
     },
     ...(primaryNetwork ? { NetworkingConfig: { EndpointsConfig: { [primaryNetwork]: {} } } } : {}),
   };

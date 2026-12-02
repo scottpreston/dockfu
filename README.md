@@ -206,6 +206,7 @@ Authenticate with `X-API-Key: dfk_…` (or `Authorization: Bearer dfk_…`). **R
 | `GET /api/containers` · `GET /api/containers/{id}` | list / inspect |
 | `POST /api/containers/{id}/start\|stop\|restart` · `DELETE /api/containers/{id}?force=` | control |
 | `GET /api/containers/{id}/logs?tail=&follow=` · `GET /api/containers/{id}/stats` | logs (SSE when `follow=true`) / stats |
+| `GET\|PUT /api/containers/{id}/settings` | restart policy, memory/swap and CPU limits, changed live without a restart (`{"restartPolicy": "always", "memoryMb": 512, "cpus": 1.5}`); for an app container also saved to the app |
 | `GET /api/apps` · `POST /api/apps` · `GET\|PUT\|DELETE /api/apps/{name}` | apps |
 | `PATCH /api/apps/{name}/env` | `{"set": {"KEY": {"value": "v", "secret": true}}, "unset": ["OLD"]}` |
 | `POST /api/apps/{name}/deploy\|redeploy\|rebuild?wait=` | deploy |

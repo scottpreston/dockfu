@@ -14,6 +14,7 @@ import { listImages, pruneImages, pullImage, removeImage } from '../../services/
 import { createNetwork, listNetworks, removeNetwork } from '../../services/networks.js';
 import { createVolume, listVolumes, removeVolume } from '../../services/volumes.js';
 import { ResourceName } from '../../services/appSpec.js';
+import { ContainerSettings, getContainerSettings, updateContainerSettings } from '../../services/containerSettings.js';
 import { canWrite } from '../auth.js';
 import { boolQuery, startSse, type ZApp } from '../util.js';
 
@@ -28,6 +29,24 @@ export function dockerRoutes(app: ZApp, ctx: Ctx) {
     const info = await inspectContainer(ctx, req.params.id);
     return canWrite(req.principal) ? info : redactInspectEnv(info);
   });
+
+  app.get('/api/containers/:id/settings', { schema: { tags: ['containers'], params: IdParam } }, async (req) =>
+    getContainerSettings(ctx, req.params.id),
+  );
+
+  app.put(
+    '/api/containers/:id/settings',
+    {
+      schema: {
+        tags: ['containers'],
+        params: IdParam,
+        body: ContainerSettings,
+        description:
+          'Change restart policy, memory and CPU limits on the running container (no recreate). For an app container the settings are also saved to the app.',
+      },
+    },
+    async (req) => updateContainerSettings(ctx, req.params.id, req.body, req.principal),
+  );
 
   app.post(
     '/api/containers/:id/:action',

@@ -1,0 +1,32 @@
+// Build and push your image, then ask DockFu to redeploy it.
+// Prerequisites:
+//   - a DockFu app named "myapp" whose image is registry.lan:5000/myapp:latest
+//   - a write-scoped DockFu API key stored in Jenkins as a "Secret text" credential with id "dockfu-api-key"
+pipeline {
+  agent any
+  environment {
+    DOCKFU_URL = 'http://dockfu.lan:8080'
+    IMAGE      = 'registry.lan:5000/myapp:latest'
+  }
+  stages {
+    stage('Build & push') {
+      steps {
+        sh 'docker build -t "$IMAGE" .'
+        sh 'docker push "$IMAGE"'
+      }
+    }
+    stage('Deploy') {
+      steps {
+        withCredentials([string(credentialsId: 'dockfu-api-key', variable: 'DOCKFU_API_KEY')]) {
+          // wait=true blocks until the deployment finishes; a failed deployment returns HTTP 422,
+          // so --fail fails this stage. The response body includes the deployment log.
+          sh '''
+            curl --fail-with-body --silent --show-error -X POST \
+              -H "X-API-Key: $DOCKFU_API_KEY" \
+              "$DOCKFU_URL/api/apps/myapp/redeploy?wait=true"
+          '''
+        }
+      }
+    }
+  }
+}

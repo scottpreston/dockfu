@@ -1,0 +1,25 @@
+# DockFu — example deployment.
+#   1. cp docker-compose.example.yml docker-compose.yml
+#   2. openssl rand -base64 32 > ~/.dockfu-key   (once; keep it safe: it decrypts stored secrets)
+#      echo "DOCKFU_SECRET_KEY=$(cat ~/.dockfu-key)" > .env
+#   3. change /opt/dockfu below to the host folder you want (or use a named volume; see README)
+#   4. docker compose up -d --build
+#   5. open http://<host>:8080 and create the admin user with the setup token from: docker logs dockfu
+services:
+  dockfu:
+    build: .
+    image: dockfu:latest
+    container_name: dockfu
+    restart: unless-stopped
+    ports:
+      - "8080:8080"
+    environment:
+      DOCKFU_SECRET_KEY: ${DOCKFU_SECRET_KEY:?Set DOCKFU_SECRET_KEY in .env (openssl rand -base64 32)}
+      # The data dir is mounted at the SAME path on the host and in the container so that
+      # relative bind mounts in compose stacks (./data) resolve to real host paths.
+      DOCKFU_DATA_DIR: /opt/dockfu
+      # Set to "true" when DockFu is served over HTTPS (e.g. behind a reverse proxy).
+      DOCKFU_SECURE_COOKIES: "false"
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - /opt/dockfu:/opt/dockfu

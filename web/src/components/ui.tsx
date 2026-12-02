@@ -193,18 +193,62 @@ export function DeploymentTable({ deployments, showTarget = true }: { deployment
   );
 }
 
+/**
+ * Copies text to the clipboard. The Clipboard API only exists on secure pages (https or
+ * localhost); DockFu is often served over plain http on a LAN, where the older execCommand
+ * copy still works. Returns false when neither could copy.
+ */
+async function copyText(text: string): Promise<boolean> {
+  if (window.isSecureContext && navigator.clipboard) {
+    await navigator.clipboard.writeText(text);
+    return true;
+  }
+  const area = document.createElement('textarea');
+  area.value = text;
+  area.setAttribute('readonly', '');
+  area.style.position = 'fixed';
+  area.style.opacity = '0';
+  document.body.appendChild(area);
+  area.select();
+  try {
+    return document.execCommand('copy');
+  } finally {
+    document.body.removeChild(area);
+  }
+}
+
 export function CopyBlock({ text }: { text: string }) {
-  const [copied, setCopied] = useState(false);
+  const [state, setState] = useState<'idle' | 'copied' | 'manual'>('idle');
+  const codeRef = useRef<HTMLElement>(null);
+  const selectText = () => {
+    const el = codeRef.current;
+    if (!el) return;
+    const range = document.createRange();
+    range.selectNodeContents(el);
+    const sel = window.getSelection();
+    sel?.removeAllRanges();
+    sel?.addRange(range);
+  };
   return (
     <div className="copy-block">
-      <code>{text}</code>
+      <code ref={codeRef}>{text}</code>
       <button
         onClick={() => {
-          void navigator.clipboard.writeText(text).then(() => setCopied(true));
+          copyText(text).then(
+            (ok) => {
+              if (!ok) selectText();
+              setState(ok ? 'copied' : 'manual');
+            },
+            () => {
+              selectText();
+              setState('manual');
+            },
+          );
         }}
       >
-        {copied ? 'Copied' : 'Copy'}
+        {state === 'copied' ? 'Copied' : 'Copy'}
       </button>
+      {state === 'manual' && <span className="warn-text small">Copy blocked by the browser: text selected, press ⌘C / Ctrl+C</span>}
     </div>
   );
 }
